@@ -1,4 +1,4 @@
-// Copyright 2019 The Prometheus Authors
+// Copyright The Prometheus Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -17,7 +17,6 @@ package iscsi
 import (
 	"errors"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -26,8 +25,8 @@ import (
 	"github.com/prometheus/procfs/internal/util"
 )
 
-// GetStats is the main iscsi status information func
-// building the path and prepare info for enable iscsi
+// GetStats is the main iscsi status information func for
+// building the path and prepare info for enable iscsi.
 func GetStats(iqnPath string) (*Stats, error) {
 	var istats Stats
 
@@ -36,7 +35,7 @@ func GetStats(iqnPath string) (*Stats, error) {
 
 	matches, err := filepath.Glob(filepath.Join(iqnPath, "tpgt*"))
 	if err != nil {
-		return nil, fmt.Errorf("iscsi: GetStats: get TPGT path error %v", err)
+		return nil, fmt.Errorf("iscsi: GetStats: get TPGT path error %w", err)
 	}
 	istats.Tpgt = make([]TPGT, len(matches))
 
@@ -58,16 +57,15 @@ func GetStats(iqnPath string) (*Stats, error) {
 	return &istats, nil
 }
 
-// isPathEnable is a utility function
-// check if the file "enable" contain enable message
+// isPathEnable checks if the file "enable" contain enable message.
 func isPathEnable(path string) (bool, error) {
-	enableReadout, err := ioutil.ReadFile(filepath.Join(path, "enable"))
+	enableReadout, err := os.ReadFile(filepath.Join(path, "enable"))
 	if err != nil {
-		return false, fmt.Errorf("iscsi: isPathEnable ReadFile error %v", err)
+		return false, fmt.Errorf("iscsi: isPathEnable ReadFile error %w", err)
 	}
 	isEnable, err := strconv.ParseBool(strings.TrimSpace(string(enableReadout)))
 	if err != nil {
-		return false, fmt.Errorf("iscsi: isPathEnable ParseBool error %v", err)
+		return false, fmt.Errorf("iscsi: isPathEnable ParseBool error %w", err)
 	}
 	return isEnable, nil
 }
@@ -75,16 +73,16 @@ func isPathEnable(path string) (bool, error) {
 func getLunLinkTarget(lunPath string) (lunObject LUN, err error) {
 	lunObject.Name = filepath.Base(lunPath)
 	lunObject.LunPath = lunPath
-	files, err := ioutil.ReadDir(lunPath)
+	files, err := os.ReadDir(lunPath)
 	if err != nil {
-		return lunObject, fmt.Errorf("getLunLinkTarget: ReadDir path %s error %v", lunPath, err)
+		return lunObject, fmt.Errorf("getLunLinkTarget: ReadDir path %q: %w", lunPath, err)
 	}
 	for _, file := range files {
 		fileInfo, _ := os.Lstat(filepath.Join(lunPath, file.Name()))
 		if fileInfo.Mode()&os.ModeSymlink != 0 {
 			target, err := os.Readlink(filepath.Join(lunPath, fileInfo.Name()))
 			if err != nil {
-				return lunObject, fmt.Errorf("getLunLinkTarget: Readlink err %v", err)
+				return lunObject, fmt.Errorf("getLunLinkTarget: Readlink: %w", err)
 			}
 			targetPath, objectName := filepath.Split(target)
 			_, typeWithNumber := filepath.Split(filepath.Clean(targetPath))
@@ -104,7 +102,7 @@ func getLunLinkTarget(lunPath string) (lunObject LUN, err error) {
 }
 
 // ReadWriteOPS read and return the stat of read and write in megabytes,
-// and total commands that send to the target
+// and total commands that send to the target.
 func ReadWriteOPS(iqnPath string, tpgt string, lun string) (readmb uint64,
 	writemb uint64, iops uint64, err error) {
 
@@ -112,31 +110,28 @@ func ReadWriteOPS(iqnPath string, tpgt string, lun string) (readmb uint64,
 		"statistics/scsi_tgt_port/read_mbytes")
 	readmb, err = util.ReadUintFromFile(readmbPath)
 	if err != nil {
-		return 0, 0, 0, fmt.Errorf("iscsi: ReadWriteOPS: read_mbytes error file %s and %v",
-			readmbPath, err)
+		return 0, 0, 0, fmt.Errorf("iscsi: ReadWriteOPS: read_mbytes error file %q: %w", readmbPath, err)
 	}
 
 	writembPath := filepath.Join(iqnPath, tpgt, "lun", lun,
 		"statistics/scsi_tgt_port/write_mbytes")
 	writemb, err = util.ReadUintFromFile(writembPath)
 	if err != nil {
-		return 0, 0, 0, fmt.Errorf("iscsi: ReadWriteOPS: write_mbytes error file %s and %v",
-			writembPath, err)
+		return 0, 0, 0, fmt.Errorf("iscsi: ReadWriteOPS: write_mbytes error file %q: %w", writembPath, err)
 	}
 
 	iopsPath := filepath.Join(iqnPath, tpgt, "lun", lun,
 		"statistics/scsi_tgt_port/in_cmds")
 	iops, err = util.ReadUintFromFile(iopsPath)
 	if err != nil {
-		return 0, 0, 0, fmt.Errorf("iscsi: ReadWriteOPS: in_cmds error file %s and %v",
-			iopsPath, err)
+		return 0, 0, 0, fmt.Errorf("iscsi: ReadWriteOPS: in_cmds error file %q: %w", iopsPath, err)
 	}
 
 	return readmb, writemb, iops, nil
 }
 
 // GetFileioUdev is getting the actual info to build up
-// the FILEIO data and match with the enable target
+// the FILEIO data and match with the enable target.
 func (fs FS) GetFileioUdev(fileioNumber string, objectName string) (*FILEIO, error) {
 	fileio := FILEIO{
 		Name:       "fileio_" + fileioNumber,
@@ -148,9 +143,9 @@ func (fs FS) GetFileioUdev(fileioNumber string, objectName string) (*FILEIO, err
 	if _, err := os.Stat(udevPath); os.IsNotExist(err) {
 		return nil, fmt.Errorf("iscsi: GetFileioUdev: fileio_%s is missing file name", fileio.Fnumber)
 	}
-	filename, err := ioutil.ReadFile(udevPath)
+	filename, err := os.ReadFile(udevPath)
 	if err != nil {
-		return nil, fmt.Errorf("iscsi: GetFileioUdev: Cannot read filename from udev link :%s", udevPath)
+		return nil, fmt.Errorf("iscsi: GetFileioUdev: Cannot read filename from udev link %q", udevPath)
 	}
 	fileio.Filename = strings.TrimSpace(string(filename))
 
@@ -158,7 +153,7 @@ func (fs FS) GetFileioUdev(fileioNumber string, objectName string) (*FILEIO, err
 }
 
 // GetIblockUdev is getting the actual info to build up
-// the IBLOCK data and match with the enable target
+// the IBLOCK data and match with the enable target.
 func (fs FS) GetIblockUdev(iblockNumber string, objectName string) (*IBLOCK, error) {
 	iblock := IBLOCK{
 		Name:       "iblock_" + iblockNumber,
@@ -170,9 +165,9 @@ func (fs FS) GetIblockUdev(iblockNumber string, objectName string) (*IBLOCK, err
 	if _, err := os.Stat(udevPath); os.IsNotExist(err) {
 		return nil, fmt.Errorf("iscsi: GetIBlockUdev: iblock_%s is missing file name", iblock.Bnumber)
 	}
-	filename, err := ioutil.ReadFile(udevPath)
+	filename, err := os.ReadFile(udevPath)
 	if err != nil {
-		return nil, fmt.Errorf("iscsi: GetIBlockUdev: Cannot read iblock from udev link :%s", udevPath)
+		return nil, fmt.Errorf("iscsi: GetIBlockUdev: Cannot read iblock from udev link %q", udevPath)
 	}
 	iblock.Iblock = strings.TrimSpace(string(filename))
 
@@ -180,7 +175,7 @@ func (fs FS) GetIblockUdev(iblockNumber string, objectName string) (*IBLOCK, err
 }
 
 // GetRBDMatch is getting the actual info to build up
-// the RBD data and match with the enable target
+// the RBD data and match with the enable target.
 func (fs FS) GetRBDMatch(rbdNumber string, poolImage string) (*RBD, error) {
 	rbd := RBD{
 		Name:    "rbd_" + rbdNumber,
@@ -197,25 +192,23 @@ func (fs FS) GetRBDMatch(rbdNumber string, poolImage string) (*RBD, error) {
 		if _, err := os.Stat(systemPoolPath); os.IsNotExist(err) {
 			continue
 		}
-		bSystemPool, err := ioutil.ReadFile(systemPoolPath)
+		bSystemPool, err := os.ReadFile(systemPoolPath)
 		if err != nil {
 			continue
-		} else {
-			systemPool = strings.TrimSpace(string(bSystemPool))
 		}
+		systemPool = strings.TrimSpace(string(bSystemPool))
 
 		systemImagePath := filepath.Join(systemRbdPath, "name")
 		if _, err := os.Stat(systemImagePath); os.IsNotExist(err) {
 			continue
 		}
-		bSystemImage, err := ioutil.ReadFile(systemImagePath)
+		bSystemImage, err := os.ReadFile(systemImagePath)
 		if err != nil {
 			continue
-		} else {
-			systemImage = strings.TrimSpace(string(bSystemImage))
 		}
+		systemImage = strings.TrimSpace(string(bSystemImage))
 
-		if strings.Compare(strconv.FormatInt(int64(systemRbdNumber), 10), rbdNumber) == 0 &&
+		if strconv.FormatInt(int64(systemRbdNumber), 10) == rbdNumber &&
 			matchPoolImage(systemPool, systemImage, poolImage) {
 			rbd.Pool = systemPool
 			rbd.Image = systemImage
@@ -225,7 +218,7 @@ func (fs FS) GetRBDMatch(rbdNumber string, poolImage string) (*RBD, error) {
 	return nil, nil
 }
 
-// GetRDMCPPath is getting the actual info to build up RDMCP data
+// GetRDMCPPath is getting the actual info to build up RDMCP data.
 func (fs FS) GetRDMCPPath(rdmcpNumber string, objectName string) (*RDMCP, error) {
 	rdmcp := RDMCP{
 		Name:       "rd_mcp_" + rdmcpNumber,
@@ -234,11 +227,11 @@ func (fs FS) GetRDMCPPath(rdmcpNumber string, objectName string) (*RDMCP, error)
 	rdmcpPath := fs.configfs.Path(targetCore, rdmcp.Name, rdmcp.ObjectName)
 
 	if _, err := os.Stat(rdmcpPath); os.IsNotExist(err) {
-		return nil, fmt.Errorf("iscsi: GetRDMCPPath: %s does not exist", rdmcpPath)
+		return nil, fmt.Errorf("iscsi: GetRDMCPPath %q does not exist", rdmcpPath)
 	}
 	isEnable, err := isPathEnable(rdmcpPath)
 	if err != nil {
-		return nil, fmt.Errorf("iscsi: GetRDMCPPath: error %v", err)
+		return nil, fmt.Errorf("iscsi: GetRDMCPPath: error %w", err)
 	}
 	if isEnable {
 		return &rdmcp, nil
@@ -248,5 +241,5 @@ func (fs FS) GetRDMCPPath(rdmcpNumber string, objectName string) (*RDMCP, error)
 
 func matchPoolImage(pool string, image string, matchPoolImage string) (isEqual bool) {
 	var poolImage = fmt.Sprintf("%s-%s", pool, image)
-	return strings.Compare(poolImage, matchPoolImage) == 0
+	return poolImage == matchPoolImage
 }

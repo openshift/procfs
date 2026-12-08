@@ -1,4 +1,4 @@
-// Copyright 2018 The Prometheus Authors
+// Copyright The Prometheus Authors
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -30,7 +30,7 @@ func TestStat(t *testing.T) {
 	}
 
 	// intr
-	if want, have := uint64(8885917), s.IRQTotal; want != have {
+	if want, have := uint64(73777505), s.IRQTotal; want != have {
 		t.Errorf("want irq/total %d, have %d", want, have)
 	}
 	if want, have := uint64(1), s.IRQ[8]; want != have {
