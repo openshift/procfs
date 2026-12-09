@@ -14,8 +14,9 @@
 package procfs
 
 import (
-	"reflect"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 )
 
 func TestProcStatus(t *testing.T) {
@@ -135,8 +136,10 @@ func TestCpusAllowedList(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if want, have := []uint64{0, 1, 2, 3, 4, 5, 6, 7}, s.CpusAllowedList; !reflect.DeepEqual(want, have) {
-		t.Errorf("want CpusAllowedList %v, have %v", want, have)
+	want := []uint64{0, 1, 2, 3, 4, 5, 6, 7}
+
+	if diff := cmp.Diff(want, s.CpusAllowedList); diff != "" {
+		t.Fatalf("unexpected CpusAllowedList (-want +got):\n%s", diff)
 	}
 }
 
@@ -151,7 +154,37 @@ func TestNsPids(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if want, have := []uint64{26235, 1}, s.NSpids; !reflect.DeepEqual(want, have) {
-		t.Errorf("want NsPids %v, have %v", want, have)
+	want := []uint64{26235, 1}
+
+	if diff := cmp.Diff(want, s.NSpids); diff != "" {
+		t.Fatalf("unexpected NsPids (-want +got):\n%s", diff)
+	}
+}
+
+func TestCaps(t *testing.T) {
+	p, err := getProcFixtures(t).Proc(26231)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := p.NewStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		name string
+		want uint64
+		have uint64
+	}{
+		{name: "CapInh", want: 0x0000000000000000, have: s.CapInh},
+		{name: "CapPrm", want: 0x0000003fffffffff, have: s.CapPrm},
+		{name: "CapEff", want: 0x0000003fffffffff, have: s.CapEff},
+		{name: "CapBnd", want: 0x0000003fffffffff, have: s.CapBnd},
+		{name: "CapAmb", want: 0x0000000000000000, have: s.CapAmb},
+	} {
+		if test.want != test.have {
+			t.Errorf("want %s %d, have %d", test.name, test.want, test.have)
+		}
 	}
 }

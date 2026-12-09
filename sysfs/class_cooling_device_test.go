@@ -12,13 +12,13 @@
 // limitations under the License.
 
 //go:build linux
-// +build linux
 
 package sysfs
 
 import (
-	"reflect"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 )
 
 func TestClassCoolingDeviceStats(t *testing.T) {
@@ -40,14 +40,14 @@ func TestClassCoolingDeviceStats(t *testing.T) {
 			CurState: 0,
 		},
 		{
-			Name:     "1",
+			Name:     "2",
 			Type:     "intel_powerclamp",
 			MaxState: 27,
 			CurState: -1,
 		},
 	}
 
-	if !reflect.DeepEqual(classCoolingDeviceStats, coolingDeviceTest) {
-		t.Errorf("Result not correct: want %v, have %v", classCoolingDeviceStats, coolingDeviceTest)
+	if diff := cmp.Diff(classCoolingDeviceStats, coolingDeviceTest); diff != "" {
+		t.Fatalf("unexpected diff (-want +got):\n%s", diff)
 	}
 }
